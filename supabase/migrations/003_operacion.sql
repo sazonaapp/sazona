@@ -671,7 +671,7 @@ end $$;
 
 -- ───────── Promos con código de canje ─────────
 create or replace function prepare_promo_send(p_customer uuid, p_message text) returns table (code text, phone text)
-language plpgsql security definer set search_path = public as $$
+language plpgsql security definer set search_path = public, extensions as $$
 declare c customers; v_code text;
 begin
   select * into c from customers where id = p_customer;
