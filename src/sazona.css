@@ -1,0 +1,42 @@
+/* ═════════════════════════════════════════════════════════════
+   Marca Sazona (vidriera, folleto, kit, login del equipo, panel de Santi)
+   Verde Oliva #1B2E1F · Borgoña #8B1E2B · Crema #F8F6EE · Arena #D4B996
+   Playfair Display (títulos y logo) · Montserrat (interfaz y textos)
+   ═════════════════════════════════════════════════════════════ */
+:root { --sz-oliva: #1B2E1F; --sz-borgona: #8B1E2B; --sz-crema: #F8F6EE; --sz-arena: #D4B996; --sz-serif: 'Playfair Display', Georgia, serif; --sz-sans: 'Montserrat', system-ui, sans-serif; }
+
+.sz-logo { display: inline-flex; align-items: center; gap: .45em; line-height: 1; }
+.sz-logo .sz-word { display: grid; gap: .35em; }
+.sz-logo .sz-word b { font-family: var(--sz-serif); font-weight: 700; letter-spacing: .03em; }
+.sz-logo .sz-word small { font-family: var(--sz-sans); font-weight: 500; letter-spacing: .28em; opacity: .85; }
+.sz-logo.stacked { flex-direction: column; text-align: center; gap: .6em; }
+
+/* vidriera */
+body:has(.home) { background: var(--sz-crema); }
+.home { --brand: var(--sz-borgona); font-family: var(--sz-sans); color: var(--sz-oliva); }
+.home h1, .home h2, .home h3 { font-family: var(--sz-serif); color: var(--sz-oliva); font-weight: 600; letter-spacing: -0.01em; }
+.home-lead, .home-points p { color: #3d4a3f; }
+.home .btn.primary { background: var(--sz-oliva); border-color: var(--sz-oliva); color: var(--sz-crema); }
+.home .btn { border-radius: 12px; font-family: var(--sz-sans); font-weight: 600; }
+.home .btn:not(.primary) { background: transparent; border-color: var(--sz-oliva); color: var(--sz-oliva); }
+.home-points div, .home-plans .card { background: #fff; border-color: #e7e1d2; border-radius: 16px; }
+.home-price b { color: var(--sz-borgona); }
+.home a { color: var(--sz-borgona); }
+.home-phone { background: var(--sz-oliva); }
+.home-team .team-links a { color: var(--sz-oliva); }
+
+/* folleto */
+.folleto { font-family: var(--sz-sans); }
+.folleto .sheet-a4 { color: var(--sz-oliva); }
+.folleto .sheet-a4 header { border-bottom: 3px solid var(--sz-borgona); }
+.folleto h1, .folleto h2 { font-family: var(--sz-serif); color: var(--sz-oliva); }
+.folleto .sz-slogan { font-family: var(--sz-sans); letter-spacing: .28em; font-size: 11px; color: var(--sz-borgona); text-transform: uppercase; }
+
+/* cartel de mesa: firma discreta */
+.tent-by { display: inline-flex; align-items: center; gap: 4px; font-family: var(--sz-serif); font-weight: 700; letter-spacing: .04em; color: var(--sz-oliva); opacity: .8; }
+
+/* login del equipo y panel de Santi */
+.staff-login .sz-logo { margin-bottom: 6px; }
+.sz-powered { display: inline-flex; align-items: center; gap: 6px; font-family: var(--sz-serif); font-weight: 700; letter-spacing: .04em; }
+.folleto .kit-bar .btn.primary { background: var(--sz-oliva); border-color: var(--sz-oliva); color: var(--sz-crema); font-family: var(--sz-sans); border-radius: 12px; }
+.folleto .kit-bar a { color: var(--sz-oliva); }
