@@ -21,7 +21,21 @@ export default function Cocina({ station }: { station: Station }) {
   const { bundle, role, reload } = useStaffVenue()
   const { venue } = bundle
   useHeartbeat(venue.id, station)
-  const all = useLive<Order[]>(venue.id, api.listOrders, [])
+  const allLive = useLive<Order[]>(venue.id, api.listOrders, [])
+  // Al tocar un botón la comanda se mueve al instante; el servidor confirma por atrás.
+  const [moved, setMoved] = useState<Record<string, Order['status']>>({})
+  useEffect(() => {
+    setMoved((m) => {
+      const next = { ...m }
+      for (const o of allLive) if (next[o.id] && next[o.id] === o.status) delete next[o.id]
+      return Object.keys(next).length === Object.keys(m).length ? m : next
+    })
+  }, [allLive])
+  const all = allLive.map((o) => (moved[o.id] ? { ...o, status: moved[o.id] } : o))
+  const move = async (o: Order, to: Order['status']) => {
+    setMoved((m) => ({ ...m, [o.id]: to }))
+    if (!(await act(() => api.setOrderStatus(o.id, to)))) setMoved((m) => { const n = { ...m }; delete n[o.id]; return n })
+  }
   const occs = useLive<Occupancy[]>(venue.id, api.listOccupancies, [])
   const occ = (o: Order) => occs.find((x) => x.id === o.occupancy_id)
   // Un retiro entra a cocina recién cuando el local lo acepta (así no se cocinan pedidos falsos).
@@ -101,10 +115,10 @@ export default function Cocina({ station }: { station: Station }) {
                     <footer>
                       <span className="small">{o.customer_name ?? (o.source === 'mozo' ? 'Cargó el mozo' : '')}{o.paid ? ' · ya pagó' : ''}</span>
                       {col.back && canMove && (
-                        <button className="btn small" onClick={() => act(() => api.setOrderStatus(o.id, col.back!))} aria-label="Volver un paso atrás">↶</button>
+                        <button className="btn small" onClick={() => move(o, col.back!)} aria-label="Volver un paso atrás">↶</button>
                       )}
                       {col.next && canMove && (
-                        <button className="btn primary" onClick={() => act(() => api.setOrderStatus(o.id, col.next!))}>{col.action}</button>
+                        <button className="btn primary" onClick={() => move(o, col.next!)}>{col.action}</button>
                       )}
                       {col.status === 'listo' && <span className="small muted">Esperando al mozo</span>}
                     </footer>

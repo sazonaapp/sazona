@@ -7,7 +7,14 @@ export function createSupabaseApi(url: string, key: string): Api {
   const ok = <T,>({ data, error }: { data: T; error: unknown }) => { if (error) throw toApiError(error); return data }
   const num = (o: Order) => ({ ...o, total: Number(o.total) })
   const numP = (p: Payment) => ({ ...p, amount: Number(p.amount), tip: Number(p.tip), discount: Number(p.discount ?? 0), subtotal: p.subtotal == null ? null : Number(p.subtotal) })
-  const rpc = async <T,>(fn: string, args: Record<string, unknown> = {}) => ok<T>(await sb.rpc(fn, args) as { data: T; error: unknown })
+  /** Avisa a las pantallas abiertas en este dispositivo que algo cambió, para refrescar ya (sin esperar al socket). */
+  const changed = () => { try { window.dispatchEvent(new Event('sazona:changed')) } catch { /* sin window */ } }
+  const READS = new Set(['my_status', 'my_role', 'health', 'sales_report', 'platform_overview', 'platform_model_requests', 'check_promo_code', 'mp_connected', 'is_platform_admin'])
+  const rpc = async <T,>(fn: string, args: Record<string, unknown> = {}) => {
+    const r = ok<T>(await sb.rpc(fn, args) as { data: T; error: unknown })
+    if (!READS.has(fn)) changed()
+    return r
+  }
   const since = () => new Date(Date.now() - 36 * 3600_000).toISOString()
 
   return {
@@ -258,16 +265,32 @@ export function createSupabaseApi(url: string, key: string): Api {
 
     // Solo lo usan los paneles del staff. El teléfono del cliente consulta my_status cada pocos segundos.
     subscribe(venueId, onChange) {
+      // Junta ráfagas (un cobro toca varias filas) en una sola recarga.
+      let t: ReturnType<typeof setTimeout> | undefined
+      const kick = () => { clearTimeout(t); t = setTimeout(onChange, 120) }
       const f = `venue_id=eq.${venueId}`
-      const ch = sb.channel(`venue-${venueId}`)
+      const ch = sb.channel(`venue-${venueId}-${Math.random().toString(36).slice(2, 8)}`)
       for (const table of ['orders', 'service_requests', 'payments', 'table_occupancies'])
-        ch.on('postgres_changes', { event: '*', schema: 'public', table, filter: f }, onChange)
-      ch.subscribe()
-      // respaldo por si se corta el socket (wifi de local...) y al volver a la pestaña
-      const poll = setInterval(onChange, 20_000)
-      const onVisible = () => { if (document.visibilityState === 'visible') onChange() }
+        ch.on('postgres_changes', { event: '*', schema: 'public', table, filter: f }, kick)
+      // Si el socket no conecta (wifi del local, datos móviles), se consulta seguido hasta que vuelva.
+      let live = false
+      ch.subscribe((st) => { const was = live; live = st === 'SUBSCRIBED'; if (live && !was) kick() })
+      // Sin socket: cada 4 s. Con socket: un repaso cada 20 s por las dudas.
+      let ticks = 0
+      const poll = setInterval(() => {
+        ticks++
+        if (document.visibilityState === 'visible' && (!live || ticks % 5 === 0)) kick()
+      }, 4_000)
+      const onVisible = () => { if (document.visibilityState === 'visible') kick() }
       document.addEventListener('visibilitychange', onVisible)
-      return () => { clearInterval(poll); document.removeEventListener('visibilitychange', onVisible); sb.removeChannel(ch) }
+      window.addEventListener('sazona:changed', kick)
+      window.addEventListener('online', kick)
+      return () => {
+        clearTimeout(t); clearInterval(poll)
+        document.removeEventListener('visibilitychange', onVisible)
+        window.removeEventListener('sazona:changed', kick); window.removeEventListener('online', kick)
+        sb.removeChannel(ch)
+      }
     },
   }
 }

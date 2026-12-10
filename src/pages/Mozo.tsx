@@ -26,7 +26,14 @@ export default function Mozo() {
   const tables = bundle.tables.filter((t) => (t.kind ?? 'mesa') === 'mesa')
   const features = featuresOf(venue)
   useHeartbeat(venue.id, 'mozo')
-  const requests = useLive<ServiceRequest[]>(venue.id, api.listRequests, [])
+  const requestsLive = useLive<ServiceRequest[]>(venue.id, api.listRequests, [])
+  // "Voy" / "Visto" sacan el llamado de la lista al instante; si falla, vuelve.
+  const [attended, setAttended] = useState<Set<string>>(() => new Set())
+  const requests = requestsLive.filter((r) => !attended.has(r.id))
+  const attend = async (id: string) => {
+    setAttended((s) => new Set(s).add(id))
+    if (!(await act(() => api.resolveRequest(id)))) setAttended((s) => { const n = new Set(s); n.delete(id); return n })
+  }
   const orders = useLive<Order[]>(venue.id, api.listOrders, [])
   const occs = useLive<Occupancy[]>(venue.id, api.listOccupancies, [])
   const payments = useLive<Payment[]>(venue.id, api.listPayments, [])
@@ -181,7 +188,7 @@ export default function Mozo() {
                 </div>
                 <div className="req-actions">
                   {r.type === 'cuenta' && total > 0 && <button className="btn primary" onClick={() => setCharging({ kind: 'mesa', table: t })}>Cobrar</button>}
-                  <button className={`btn ${r.type === 'cuenta' && total > 0 ? '' : 'primary'}`} onClick={() => act(() => api.resolveRequest(r.id))}>{r.type === 'cuenta' && total > 0 ? 'Visto' : 'Voy'}</button>
+                  <button className={`btn ${r.type === 'cuenta' && total > 0 ? '' : 'primary'}`} onClick={() => attend(r.id)}>{r.type === 'cuenta' && total > 0 ? 'Visto' : 'Voy'}</button>
                 </div>
               </div>
             )

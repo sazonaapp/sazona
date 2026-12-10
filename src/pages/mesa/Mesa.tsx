@@ -106,16 +106,22 @@ export default function Mesa({ takeaway = false }: { takeaway?: boolean }) {
       setStatus(s)
     } catch { /* sin conexión: reintenta en el próximo ciclo */ }
   }, [session, venue, table, toast, t])
-  // Consulta adaptativa: cada 6 s si hay algo en curso, cada 25 s si no, y en pausa con la pantalla apagada.
+  // Consulta adaptativa: cada 3 s si hay algo en curso, cada 12 s si no, y en pausa con la pantalla apagada.
   const busy = !!status && (status.orders.some((o) => !['entregado', 'cancelado'].includes(o.status)) || status.requests.some((r) => r.status === 'abierto'))
   useEffect(() => {
     if (!session || !venue) return
     refresh()
-    const iv = setInterval(() => { if (document.visibilityState === 'visible') refresh() }, busy ? 6000 : 25000)
+    const iv = setInterval(() => { if (document.visibilityState === 'visible') refresh() }, busy ? 3000 : 12000)
     const onVis = () => { if (document.visibilityState === 'visible') refresh() }
     document.addEventListener('visibilitychange', onVis)
     const off = api.mode === 'demo' ? api.subscribe(venue.id, refresh) : () => {}
-    return () => { clearInterval(iv); document.removeEventListener('visibilitychange', onVis); off() }
+    // después de una acción propia (pedir, llamar, pagar) se refresca al instante
+    window.addEventListener('sazona:changed', refresh)
+    window.addEventListener('online', refresh)
+    return () => {
+      clearInterval(iv); document.removeEventListener('visibilitychange', onVis); off()
+      window.removeEventListener('sazona:changed', refresh); window.removeEventListener('online', refresh)
+    }
   }, [session, venue, refresh, busy])
 
   // ───────── Agotados en vivo: si un plato del carrito se agota, se saca y se avisa ─────────
