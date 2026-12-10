@@ -30,6 +30,12 @@ export default function Mozo() {
   // "Voy" / "Visto" sacan el llamado de la lista al instante; si falla, vuelve.
   const [attended, setAttended] = useState<Set<string>>(() => new Set())
   const requests = requestsLive.filter((r) => !attended.has(r.id))
+  // "Cobré" / "A cocina" sacan el pedido de "Por pagar" al instante (y evitan el doble toque).
+  const [settled, setSettled] = useState<Set<string>>(() => new Set())
+  const settle = async (id: string, fn: () => Promise<unknown>, ok: string) => {
+    setSettled((s) => new Set(s).add(id))
+    if (!(await act(fn, ok))) setSettled((s) => { const n = new Set(s); n.delete(id); return n })
+  }
   const attend = async (id: string) => {
     setAttended((s) => new Set(s).add(id))
     if (!(await act(() => api.resolveRequest(id)))) setAttended((s) => { const n = new Set(s); n.delete(id); return n })
@@ -65,7 +71,7 @@ export default function Mozo() {
   const porPagar = orders.filter((o) => o.status === 'por_pagar')
   const batches = Object.values(porPagar.reduce<Record<string, Order[]>>((acc, o) => {
     const k = `${o.session_id ?? ''}|${(o as Order & { client_request_id?: string }).client_request_id ?? o.id}`; (acc[k] ??= []).push(o); return acc
-  }, {})).sort((a, b) => a[0].created_at.localeCompare(b[0].created_at))
+  }, {})).sort((a, b) => a[0].created_at.localeCompare(b[0].created_at)).filter((b) => !settled.has(b[0].id))
   const prepayOccs = new Set(porPagar.map((o) => o.occupancy_id))
   useNewIdsBeep(batches.map((b) => b[0].id), 2)
   const toConfirm = venue.prepay ? [] : occs.filter((o) => !o.confirmed_at && !o.closed_at && o.opened_via === 'qr' && (o.kind ?? 'mesa') === 'mesa'
@@ -146,10 +152,10 @@ export default function Mozo() {
                   </div>
                   <div className="req-actions">
                     {total > 0 && (m === 'tarjeta'
-                      ? <button className="btn primary" onClick={() => act(() => api.confirmPrepay(o.id, 'tarjeta'), `Mesa ${o.table_number}: cobrado con tarjeta, a cocina`)}>Cobré · tarjeta</button>
-                      : <button className="btn primary" onClick={() => act(() => api.confirmPrepay(o.id, 'efectivo'), `Mesa ${o.table_number}: cobrado en efectivo, a cocina`)}>Cobré · efectivo</button>)}
-                    {total > 0 && <button className="btn small" onClick={() => act(() => api.confirmPrepay(o.id, m === 'tarjeta' ? 'efectivo' : 'tarjeta'), `Mesa ${o.table_number}: cobrado, a cocina`)}>{m === 'tarjeta' ? 'Fue efectivo' : 'Fue tarjeta'}</button>}
-                    <button className="btn small" onClick={() => act(() => api.confirmPrepay(o.id, null), `Mesa ${o.table_number}: a cocina, se cobra al final`)}>{total > 0 ? 'A cocina, paga al final' : 'A cocina'}</button>
+                      ? <button className="btn primary" onClick={() => settle(o.id, () => api.confirmPrepay(o.id, 'tarjeta'), `Mesa ${o.table_number}: cobrado con tarjeta, a cocina`)}>Cobré · tarjeta</button>
+                      : <button className="btn primary" onClick={() => settle(o.id, () => api.confirmPrepay(o.id, 'efectivo'), `Mesa ${o.table_number}: cobrado en efectivo, a cocina`)}>Cobré · efectivo</button>)}
+                    {total > 0 && <button className="btn small" onClick={() => settle(o.id, () => api.confirmPrepay(o.id, m === 'tarjeta' ? 'efectivo' : 'tarjeta'), `Mesa ${o.table_number}: cobrado, a cocina`)}>{m === 'tarjeta' ? 'Fue efectivo' : 'Fue tarjeta'}</button>}
+                    <button className="btn small" onClick={() => settle(o.id, () => api.confirmPrepay(o.id, null), `Mesa ${o.table_number}: a cocina, se cobra al final`)}>{total > 0 ? 'A cocina, paga al final' : 'A cocina'}</button>
                     <button className="btn small" onClick={async () => {
                       if (!(await confirm({ title: `¿Cancelar el pedido de la mesa ${o.table_number}?`, message: 'No entró a cocina. Si traía el premio del club, los sellos vuelven.', ok: 'Cancelar pedido', cancel: 'Volver', danger: true }))) return
                       for (const x of b) if (!(await act(() => api.cancelOrder(x.id, 'No se pagó')))) return
