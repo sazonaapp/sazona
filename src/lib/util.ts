@@ -230,3 +230,9 @@ export function tr<T extends { i18n?: I18n; name?: string; description?: string 
   if (lang !== 'es') { const v = x.i18n?.[lang]?.[field]; if (v) return v }
   return (x[field] as string | null | undefined) ?? ''
 }
+
+/**
+ * Instalación de un solo local (cada cliente con su propio servidor): VITE_VENUE_SLUG=che.
+ * La portada es la del local y se ocultan las páginas de venta de Sazona.
+ */
+export const SINGLE_VENUE = (import.meta.env.VITE_VENUE_SLUG as string | undefined)?.trim() || ''

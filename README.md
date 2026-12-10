@@ -173,3 +173,10 @@ supabase/migrations/001_init.sql   tablas, permisos y funciones
    (`supabase functions deploy mp-checkout --no-verify-jwt`, ídem `mp-webhook`). Sin token, el cliente igual puede pagar en efectivo/tarjeta al mozo.
 
 Con eso: el dueño pide desde **su** celular escaneando el QR, y la comanda aparece en la tablet de cocina y en el celular del mozo, en vivo.
+
+## Instalación propia de un local
+
+Cada cliente puede tener su propio servidor (su Supabase y su sitio) con la misma base de código.
+Con la variable `VITE_VENUE_SLUG=<slug>` (por ejemplo `che`) el sitio queda como la app de ese local:
+la portada es la del local, solo responde su slug y se ocultan la venta de Sazona, el folleto, la presentación y /santi.
+Sin la variable, el sitio es la plataforma Sazona completa.
