@@ -2,6 +2,11 @@
   command = "npm run build"
   publish = "dist"
 
+# La URL y la clave anon de Supabase son públicas por diseño (viajan en el JS del navegador;
+# la seguridad la dan RLS y las funciones). Se excluyen del escaneo de secretos de Netlify.
+[build.environment]
+  SECRETS_SCAN_OMIT_KEYS = "VITE_SUPABASE_URL,VITE_SUPABASE_ANON_KEY"
+
 # App de una sola página: todas las rutas (/demo/mesa/4, /demo/cocina…) sirven index.html
 [[redirects]]
   from = "/*"
